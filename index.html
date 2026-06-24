@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vennar Delta Operations Console — Irrigation Decision Support</title>
+<meta name="description" content="Cyber-Physical Decision Support Platform for the Vennar Basin, Cauvery Delta — real-time canal monitoring, AI scheduling, and IoT sensor management.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ======================================================================
+   VENNAR DELTA OPS CONSOLE — PREMIUM LIGHT THEME v2
+   ====================================================================== */
+:root{
+  --bg:#f1f5f9;
+  --bg-panel:#ffffff;
+  --bg-elev:#f8fafc;
+  --bg-side:linear-gradient(195deg,#f8fafc,#eef4f8 70%,#e8f0f6);
+  --line:rgba(15,23,42,.07);
+  --line-strong:rgba(15,23,42,.12);
+  --ink:#0f172a;
+  --ink-dim:#475569;
+  --ink-faint:#94a3b8;
+  --water:#0284c7;
+  --water-light:#38bdf8;
+  --water-deep:#0369a1;
+  --water-bg:rgba(2,132,199,.07);
+  --paddy:#16a34a;
+  --paddy-bg:rgba(22,163,74,.08);
+  --silt-c:#d97706;
+  --silt-bg:rgba(217,119,6,.08);
+  --coral:#dc2626;
+  --coral-bg:rgba(220,38,38,.07);
+  --shadow:0 1px 3px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.03);
+  --shadow-md:0 4px 12px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.04);
+  --shadow-lg:0 8px 30px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.03);
+  --r:16px;--r-sm:10px;--r-xs:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Inter",system-ui,-apple-system,sans-serif;
+  font-size:14px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+}
+/* subtle noise texture */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:.018;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.mono{font-family:"JetBrains Mono","Fira Code",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:var(--water);text-decoration:none}
+::selection{background:rgba(2,132,199,.18)}
+:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg-panel),0 0 0 4px rgba(2,132,199,.5);border-radius:8px}
+
+/* custom scrollbar */
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(15,23,42,.12);border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:rgba(15,23,42,.22)}
+*{scrollbar-width:thin;scrollbar-color:rgba(15,23,42,.12) transparent}
+
+/* global button press */
+.btn:active,.btn-lg:active,.btn--apply:active,.top__btn:active,.rep__dl:active,.filters button:active{transform:scale(.97)}
+
+/* ===================== SHELL ===================== */
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+
+/* ===================== SIDEBAR ===================== */
+.side{
+  background:var(--bg-side);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;
+  position:sticky;top:0;height:100vh;z-index:30;
+  overflow:hidden;
+}
+/* accent bar at top of sidebar */
+.side::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--water),var(--water-light),var(--water));z-index:1}
+.brand{display:flex;align-items:center;gap:12px;padding:22px 20px 18px}
+.brand__mark{
+  width:42px;height:42px;
+  background:#fff;border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.04),inset 0 0 0 1px rgba(255,255,255,.8);
+  display:grid;place-items:center;overflow:hidden;flex:0 0 auto;
+  transition:box-shadow .2s;
+}
+.brand__mark:hover{box-shadow:0 2px 12px rgba(2,132,199,.15),0 0 0 1px rgba(2,132,199,.12)}
+.brand__mark img{width:30px;height:30px;object-fit:contain}
+.brand__name{font-weight:800;font-size:15.5px;letter-spacing:-.2px;line-height:1.15}
+.brand__name span{color:var(--water)}
+.brand__sub{font-size:10px;color:var(--ink-faint);letter-spacing:.14em;text-transform:uppercase;margin-top:2px;font-weight:600}
+
+.navgroup{padding:6px 12px;overflow-y:auto;flex:1}
+.navgroup__label{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);font-weight:700;padding:16px 10px 6px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav__item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:var(--r-sm);
+  color:var(--ink-dim);cursor:pointer;
+  font-size:13.5px;font-weight:500;
+  transition:all .18s ease;user-select:none;
+  border:1px solid transparent;position:relative;
+}
+.nav__item svg{width:18px;height:18px;flex:0 0 auto;opacity:.55;transition:opacity .18s}
+.nav__item:hover{background:rgba(2,132,199,.04);color:var(--ink)}
+.nav__item:hover svg{opacity:.8}
+.nav__item.is-active{
+  background:linear-gradient(90deg,rgba(2,132,199,.1),rgba(2,132,199,.04));
+  color:var(--water-deep);font-weight:600;
+  border-color:rgba(2,132,199,.1);
+}
+.nav__item.is-active::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--water)}
+.nav__item.is-active svg{opacity:1;color:var(--water)}
+.nav__badge{margin-left:auto;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--coral-bg);color:var(--coral);border:1px solid rgba(220,38,38,.15)}
+.side__foot{margin-top:auto;padding:16px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-faint);line-height:1.6}
+.side__foot b{color:var(--ink-dim);font-weight:600}
+
+/* ===================== TOPBAR ===================== */
+.main{display:flex;flex-direction:column;min-width:0}
+.top{
+  display:flex;align-items:center;gap:16px;
+  padding:14px 28px;
+  background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(1.4);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 1px 0 rgba(2,132,199,.06),0 4px 20px -6px rgba(0,0,0,.04);
+  position:sticky;top:0;z-index:1000;
+}
+.top__title h1{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.top__title p{font-size:11.5px;color:var(--ink-dim);margin-top:1px}
+.top__title b{color:var(--water)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:20px}
+.pill--proto{color:var(--silt-c);border:1px solid rgba(217,119,6,.2);background:var(--silt-bg)}
+.spacer{flex:1}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--paddy);position:relative}
+.dot::before,.dot::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--paddy);animation:ring1 2.2s ease-out infinite}
+.dot::after{inset:-7px;animation:ring2 2.2s ease-out infinite}
+@keyframes ring1{0%{opacity:.5;transform:scale(.8)}100%{opacity:0;transform:scale(1.3)}}
+@keyframes ring2{0%{opacity:.3;transform:scale(.8)}100%{opacity:0;transform:scale(1.5)}}
+.clock-pill{background:var(--bg-elev);border:1px solid var(--line);border-radius:20px;padding:4px 12px;display:inline-flex;align-items:center;gap:4px}
+.clock{font-size:13px;letter-spacing:.03em;color:var(--ink)}
+.clock small{color:var(--ink-faint);font-size:10.5px;margin-left:2px}
+.top__btn{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 14px;border-radius:var(--r-xs);
+  border:1px solid var(--line-strong);background:var(--bg-panel);
+  color:var(--ink);font-size:12.5px;font-weight:500;cursor:pointer;
+  transition:.18s;box-shadow:var(--shadow);
+}
+.top__btn svg{width:15px;height:15px;transition:transform .4s ease}
+.top__btn:hover{border-color:var(--water);color:var(--water);box-shadow:var(--shadow-md)}
+.top__btn:hover svg{transform:rotate(-180deg)}
+
+/* ===================== CANVAS ===================== */
+.canvas{padding:24px 28px 48px}
+.view{display:none}
+.view.is-active{display:flex;flex-direction:column;gap:20px;animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===================== KPI STRIP ===================== */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.kpi{
+  background:var(--bg-panel);
+  border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 16px 12px;position:relative;overflow:hidden;
+  box-shadow:var(--shadow);transition:box-shadow .25s,transform .25s;
+}
+.kpi:hover{box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3.5px}
+.kpi--default::after{background:linear-gradient(180deg,var(--water),rgba(2,132,199,.2))}
+.kpi--good::after{background:linear-gradient(180deg,var(--paddy),rgba(22,163,74,.2))}
+.kpi--warn::after{background:linear-gradient(180deg,var(--silt-c),rgba(217,119,6,.2))}
+.kpi--crit::after{background:linear-gradient(180deg,var(--coral),rgba(220,38,38,.2))}
+/* subtle bg tint */
+.kpi--default{background:linear-gradient(135deg,rgba(2,132,199,.02),transparent 60%),var(--bg-panel)}
+.kpi--good{background:linear-gradient(135deg,rgba(22,163,74,.02),transparent 60%),var(--bg-panel)}
+.kpi--warn{background:linear-gradient(135deg,rgba(217,119,6,.02),transparent 60%),var(--bg-panel)}
+.kpi--crit{background:linear-gradient(135deg,rgba(220,38,38,.02),transparent 60%),var(--bg-panel)}
+.kpi__top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kpi__label{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.kpi__icon{width:16px;height:16px;color:var(--ink-faint)}
+.kpi__val{font-family:"JetBrains Mono";font-size:26px;font-weight:700;letter-spacing:-.5px;margin-top:6px;line-height:1;color:var(--ink)}
+.kpi__val u{font-size:12px;font-weight:500;color:var(--ink-faint);text-decoration:none;margin-left:4px}
+.kpi__spark{margin-top:6px;height:24px;display:block}
+.kpi__spark polyline{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
+.kpi__spark .spark-fill{opacity:.08}
+.kpi__sub{font-size:11px;color:var(--ink-dim);margin-top:4px;display:flex;align-items:center;gap:5px}
+.trend{font-weight:600;display:inline-flex;align-items:center;gap:3px}
+.trend--up{color:var(--paddy)} .trend--dn{color:var(--coral)} .trend--flat{color:var(--silt-c)}
+
+/* ===================== PANELS ===================== */
+.panel{
+  background:var(--bg-panel);
+  border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--shadow);
+  display:flex;flex-direction:column;min-width:0;
+  transition:box-shadow .25s;position:relative;overflow:hidden;
+}
+/* top light reflection */
+.panel::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);z-index:1}
+.panel:hover{box-shadow:var(--shadow-md)}
+.panel__head{display:flex;align-items:center;gap:10px;padding:14px 18px 13px;border-bottom:1px solid var(--line);position:relative}
+/* gradient bottom border on header */
+.panel__head::after{content:"";position:absolute;bottom:-1px;left:18px;right:18px;height:1px;background:linear-gradient(90deg,rgba(2,132,199,.15),transparent 70%)}
+.panel__head .ic-wrap{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto}
+.panel__head .ic-wrap.blue{background:var(--water-bg);color:var(--water)}
+.panel__head .ic-wrap.red{background:var(--coral-bg);color:var(--coral)}
+.panel__head .ic-wrap.green{background:var(--paddy-bg);color:var(--paddy)}
+.panel__head .ic-wrap svg{width:15px;height:15px}
+.panel__head svg.ic{width:16px;height:16px;flex:0 0 auto}
+.panel__head h2{font-size:13.5px;font-weight:700;letter-spacing:-.1px}
+.panel__head .hint{font-size:11px;color:var(--ink-faint);margin-left:auto;font-weight:500}
+.panel__body{padding:16px 18px;min-width:0}
+.grid-2{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+
+/* ===================== MAP ===================== */
+.basinmap{height:440px;width:100%;border-radius:0 0 var(--r) var(--r);background:var(--bg);z-index:1;box-shadow:inset 0 2px 8px rgba(0,0,0,.04)}
+.basinmap.tall{height:560px}
+.map__legend{
+  display:flex;flex-wrap:wrap;gap:14px;padding:10px 18px;
+  font-size:11px;color:var(--ink-dim);font-weight:500;
+  border-bottom:1px solid var(--line);
+  background:rgba(255,255,255,.6);backdrop-filter:blur(8px);
+}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:18px;height:3px;border-radius:3px;display:inline-block}
+.lg .nd{width:9px;height:9px;border-radius:50%}
+
+/* Leaflet overrides */
+.leaflet-container{background:var(--bg);font-family:inherit}
+.leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:var(--ink-faint)!important;font-size:9.5px}
+.leaflet-control-attribution a{color:var(--ink-dim)!important}
+.leaflet-bar a{background:var(--bg-panel)!important;color:var(--ink)!important;border-color:var(--line-strong)!important}
+.leaflet-bar a:hover{background:var(--bg-elev)!important}
+.leaflet-popup-content-wrapper{background:var(--bg-panel);color:var(--ink);box-shadow:var(--shadow-lg);border:1px solid var(--line);border-radius:12px!important}
+.leaflet-popup-tip{background:var(--bg-panel);border:1px solid var(--line)}
+.leaflet-popup-content{font-size:12px;line-height:1.6;margin:12px 14px}
+.leaflet-popup-content b{color:var(--water);font-family:"JetBrains Mono"}
+.leaflet-overlay-pane path.reach-flow{stroke-dasharray:1 8;animation:flowmap 1s linear infinite}
+@keyframes flowmap{to{stroke-dashoffset:-9}}
+.mapdot-wrap{background:transparent;border:0}
+.mapdot{display:block;width:14px;height:14px;border-radius:50%;border:2.5px solid #fff;background:currentColor;box-shadow:0 1px 6px rgba(0,0,0,.22);position:relative}
+.mapdot--ok{color:var(--paddy)} .mapdot--lag{color:var(--silt-c)} .mapdot--crit{color:var(--coral)}
+.mapdot::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;border:2px solid currentColor;transform:translate(-50%,-50%);animation:mapPing 2.5s ease-out infinite}
+.mapdot--crit::before{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;transform:translate(-50%,-50%);animation:mapPing 2.5s ease-out .4s infinite}
+@keyframes mapPing{0%{width:6px;height:6px;opacity:.6}100%{width:30px;height:30px;opacity:0}}
+
+/* readout */
+.readout{
+  display:flex;gap:14px;align-items:center;margin:0 18px 16px;padding:12px 16px;
+  border:1px solid var(--line);border-radius:var(--r-sm);
+  background:linear-gradient(135deg,rgba(2,132,199,.03),var(--bg-elev));
+}
+.readout__dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.readout__id{font-family:"JetBrains Mono";font-size:12px;color:var(--water);font-weight:700}
+.readout__meta{font-size:11px;color:var(--ink-dim);margin-top:2px}
+.readout__stats{margin-left:auto;display:flex;gap:20px;text-align:right;flex-wrap:wrap;justify-content:flex-end}
+.readout__stats div span{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.readout__stats div b{font-family:"JetBrains Mono";font-size:16px;font-weight:700}
+
+/* ===================== AI RECOMMENDATIONS ===================== */
+.recos{display:flex;flex-direction:column;gap:10px;padding:14px 18px;max-height:440px;overflow-y:auto}
+.reco{border:1px solid var(--line);border-radius:var(--r-sm);padding:13px 14px 13px 17px;background:var(--bg-elev);position:relative;transition:box-shadow .15s,border-color .15s;overflow:hidden}
+.reco::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px}
+.reco.prio-high::before{background:var(--coral)} .reco.prio-med::before{background:var(--silt-c)} .reco.prio-low::before{background:var(--paddy)}
+.reco:hover{box-shadow:var(--shadow);border-color:var(--line-strong)}
+.reco__top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.prio{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:6px}
+.prio--high{color:var(--coral);background:var(--coral-bg);border:1px solid rgba(220,38,38,.15)}
+.prio--med{color:var(--silt-c);background:var(--silt-bg);border:1px solid rgba(217,119,6,.15)}
+.prio--low{color:var(--paddy);background:var(--paddy-bg);border:1px solid rgba(22,163,74,.15)}
+.reco__conf{margin-left:auto;display:flex;align-items:center;gap:6px;font-family:"JetBrains Mono";font-size:11px;color:var(--ink-faint)}
+.conf-ring{width:22px;height:22px;transform:rotate(-90deg)}
+.conf-ring circle{fill:none;stroke-width:2.5;cx:11;cy:11;r:9}
+.conf-ring .bg{stroke:rgba(0,0,0,.06)}
+.conf-ring .fg{stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.reco__title{font-weight:600;font-size:13.5px;margin:0 0 4px}
+.reco__body{font-size:12px;color:var(--ink-dim);line-height:1.55}
+.reco__body b{color:var(--ink);font-weight:600}
+.reco__acts{display:flex;gap:8px;margin-top:10px}
+.btn{font-size:11.5px;font-weight:600;padding:6px 13px;border-radius:var(--r-xs);cursor:pointer;border:1px solid var(--line-strong);background:var(--bg-panel);color:var(--ink-dim);transition:.15s}
+.btn:hover{color:var(--ink);border-color:var(--ink-faint);box-shadow:var(--shadow)}
+.btn--apply{background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(2,132,199,.25);position:relative;overflow:hidden}
+.btn--apply::after{content:"";position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);animation:btnShimmer 3s ease-in-out infinite}
+@keyframes btnShimmer{0%,100%{left:-100%}50%{left:120%}}
+.btn--apply:hover{filter:brightness(1.08);box-shadow:0 4px 12px rgba(2,132,199,.3)}
+.reco.is-applied{opacity:.4;filter:saturate(.3)}
+.reco__flag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:var(--paddy);background:rgba(255,255,255,.75);border-radius:var(--r-sm);opacity:0;pointer-events:none;transition:.3s}
+.reco.is-applied .reco__flag{opacity:1}
+
+/* ===================== ALERTS ===================== */
+.alerts{display:flex;flex-direction:column;position:relative}
+/* timeline connector */
+.alerts::before{content:"";position:absolute;left:30px;top:16px;bottom:16px;width:1px;border-left:1.5px dotted var(--line-strong)}
+.alert{display:flex;gap:11px;padding:13px 18px;border-bottom:1px solid var(--line);align-items:flex-start;position:relative}
+.alert:last-child{border-bottom:0}
+.alert__bar{width:3px;align-self:stretch;border-radius:3px;flex:0 0 auto}
+.alert--crit .alert__bar{background:var(--coral)} .alert--warn .alert__bar{background:var(--silt-c)} .alert--info .alert__bar{background:var(--water)}
+.alert__ic{width:30px;height:30px;border-radius:var(--r-xs);display:grid;place-items:center;flex:0 0 auto;margin-top:1px;position:relative;z-index:1}
+.alert--crit .alert__ic{background:var(--coral-bg);color:var(--coral);box-shadow:0 2px 6px rgba(220,38,38,.1)}
+.alert--warn .alert__ic{background:var(--silt-bg);color:var(--silt-c);box-shadow:0 2px 6px rgba(217,119,6,.1)}
+.alert--info .alert__ic{background:var(--water-bg);color:var(--water);box-shadow:0 2px 6px rgba(2,132,199,.1)}
+.alert__ic svg{width:16px;height:16px}
+.alert__txt{min-width:0;flex:1}
+.alert__txt h3{font-size:13px;font-weight:600}
+.alert__txt p{margin:2px 0 0;font-size:11.5px;color:var(--ink-dim)}
+.alert__loc{font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink-faint)}
+.alert__time{font-size:10.5px;color:var(--ink-faint);white-space:nowrap;margin-top:2px;display:flex;align-items:center;gap:4px}
+.alert__time svg{width:11px;height:11px;opacity:.5}
+
+/* ===================== CHARTS ===================== */
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart__axis{font-family:"JetBrains Mono";font-size:9px;fill:var(--ink-faint)}
+.grid-line{stroke:var(--line);stroke-width:.7;stroke-dasharray:3 3}
+.chart__legend{display:flex;gap:14px;font-size:11px;color:var(--ink-dim);margin-top:4px;font-weight:500}
+.chart__legend i{width:12px;height:3px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle}
+.chart__end-label{font-family:"JetBrains Mono";font-size:8.5px;fill:var(--ink-dim);font-weight:600}
+
+/* ===================== ALLOCATION BARS ===================== */
+.alloc{display:flex;flex-direction:column;gap:14px}
+.alloc__row{display:grid;grid-template-columns:100px 1fr 52px;align-items:center;gap:12px}
+.alloc__name{font-size:12px;color:var(--ink-dim);font-weight:500;display:flex;align-items:center;gap:6px}
+.alloc__dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+.alloc__track{height:14px;border-radius:7px;background:rgba(0,0,0,.04);position:relative;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.04)}
+.alloc__demand{position:absolute;top:0;left:0;height:100%;border-right:2px dashed rgba(0,0,0,.18);width:100%}
+.alloc__fill{position:absolute;top:0;left:0;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--water),var(--water-light));transition:width 1s cubic-bezier(.5,0,.1,1)}
+.alloc__fill.low{background:linear-gradient(90deg,#b45309,var(--silt-c))}
+/* shimmer on hover */
+.alloc__row:hover .alloc__fill::after{content:"";position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:barShimmer 1.2s ease}
+@keyframes barShimmer{to{left:200%}}
+.alloc__pct{font-family:"JetBrains Mono";font-size:12px;text-align:right;font-weight:600}
+.alloc__pct.warn{animation:pctPulse 2s ease infinite}
+@keyframes pctPulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+/* ===================== RAINFALL BARS ===================== */
+.rain{display:flex;align-items:flex-end;gap:8px;height:96px;padding-top:6px}
+.rain__col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.rain__bar{width:100%;max-width:28px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,var(--water-light),var(--water));transition:height .9s cubic-bezier(.5,0,.1,1)}
+.rain__d{font-size:10px;color:var(--ink-faint);font-family:"JetBrains Mono";font-weight:500}
+
+/* ===================== TABLES ===================== */
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl thead{position:sticky;top:0;z-index:2}
+.tbl th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:700;padding:0 14px 10px;border-bottom:1px solid var(--line);background:var(--bg-elev)}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:nth-child(even) td{background:rgba(0,0,0,.012)}
+.tbl tbody tr:hover td{background:rgba(2,132,199,.03)}
+.sid{font-family:"JetBrains Mono";color:var(--water);font-weight:600;font-size:12px}
+.val{font-family:"JetBrains Mono";font-size:12px}
+.stat{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600}
+.stat i{width:7px;height:7px;border-radius:50%}
+.stat--on i{background:var(--paddy)} .stat--on{color:var(--paddy)}
+.stat--lag i{background:var(--silt-c)} .stat--lag{color:var(--silt-c)}
+.stat--off i{background:var(--coral)} .stat--off{color:var(--coral)}
+.bat{display:inline-flex;align-items:center;gap:7px}
+.bat__track{width:40px;height:8px;border-radius:4px;background:rgba(0,0,0,.06);overflow:hidden}
+.bat__fill{height:100%;background:var(--paddy);border-radius:4px;transition:width .6s ease}
+.bat__fill.mid{background:var(--silt-c)} .bat__fill.low{background:var(--coral)}
+.chip{font-size:10.5px;font-family:"JetBrains Mono";color:var(--ink-dim);border:1px solid var(--line);padding:1px 8px;border-radius:20px;font-weight:500}
+.spill{display:inline-block;font-size:10px;font-weight:700;padding:2px 9px;border-radius:20px}
+.spill--ok{color:var(--paddy);background:var(--paddy-bg);border:1px solid rgba(22,163,74,.15)}
+.spill--silt{color:var(--silt-c);background:var(--silt-bg);border:1px solid rgba(217,119,6,.15)}
+.spill--crit{color:var(--coral);background:var(--coral-bg);border:1px solid rgba(220,38,38,.15)}
+.spill--run{color:var(--paddy);background:var(--paddy-bg);border:1px solid rgba(22,163,74,.15)}
+.spill--queue{color:var(--water);background:var(--water-bg);border:1px solid rgba(2,132,199,.15)}
+.spill--hold{color:var(--silt-c);background:var(--silt-bg);border:1px solid rgba(217,119,6,.15)}
+
+/* ===================== GATE SLIDER ===================== */
+.gate-cell{display:flex;align-items:center;gap:10px;min-width:150px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:5px;background:rgba(0,0,0,.08);width:90px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--water);border:2px solid #fff;cursor:pointer;box-shadow:0 1px 4px rgba(2,132,199,.3)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--water);border:2px solid #fff;cursor:pointer}
+.gate-val{font-family:"JetBrains Mono";font-size:12px;width:38px;text-align:right;color:var(--ink);font-weight:600}
+
+/* ===================== TOOL ROW ===================== */
+.toolrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.btn-lg{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:var(--r-sm);font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--line-strong);background:var(--bg-panel);color:var(--ink);box-shadow:var(--shadow);transition:.15s}
+.btn-lg.primary{background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(2,132,199,.25)}
+.btn-lg.primary:hover{filter:brightness(1.08);box-shadow:0 4px 14px rgba(2,132,199,.3)}
+.btn-lg:hover{border-color:var(--water);box-shadow:var(--shadow-md)}
+.btn-lg svg{width:16px;height:16px}
+.filters{display:inline-flex;gap:4px;background:var(--bg-elev);border:1px solid var(--line);border-radius:30px;padding:3px}
+.filters button{border:0;background:transparent;color:var(--ink-dim);font-size:12px;font-weight:600;padding:6px 14px;border-radius:30px;cursor:pointer;transition:.15s}
+.filters button.is-on{background:var(--water);color:#fff;box-shadow:0 1px 4px rgba(2,132,199,.2)}
+.filters button:hover:not(.is-on){background:rgba(0,0,0,.03)}
+
+/* ===================== STAT TILES ===================== */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tile{background:var(--bg-panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);transition:box-shadow .15s,transform .2s}
+.tile:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.tile b{font-family:"JetBrains Mono";font-size:24px;font-weight:700;display:block;line-height:1;color:var(--ink)}
+.tile span{font-size:11px;color:var(--ink-faint);letter-spacing:.06em;text-transform:uppercase;font-weight:600;margin-top:6px;display:block}
+
+/* ===================== RISK CARDS ===================== */
+.risks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.risk{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;background:var(--bg-panel);box-shadow:var(--shadow);transition:box-shadow .15s;position:relative;overflow:hidden}
+/* top color bar */
+.risk::before{content:"";position:absolute;top:0;left:0;right:0;height:3px}
+.risk--High::before{background:linear-gradient(90deg,var(--coral),rgba(220,38,38,.3))}
+.risk--Moderate::before{background:linear-gradient(90deg,var(--silt-c),rgba(217,119,6,.3))}
+.risk--Low::before{background:linear-gradient(90deg,var(--paddy),rgba(22,163,74,.3))}
+.risk:hover{box-shadow:var(--shadow-md)}
+.risk--High{border-color:rgba(220,38,38,.12)}
+.risk--High:hover{box-shadow:0 0 0 1px rgba(220,38,38,.1),var(--shadow-md)}
+.risk__lvl{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 9px;border-radius:6px;display:inline-block}
+.risk--High .risk__lvl{color:var(--coral);background:var(--coral-bg);border:1px solid rgba(220,38,38,.15)}
+.risk--Moderate .risk__lvl{color:var(--silt-c);background:var(--silt-bg);border:1px solid rgba(217,119,6,.15)}
+.risk--Low .risk__lvl{color:var(--paddy);background:var(--paddy-bg);border:1px solid rgba(22,163,74,.15)}
+.risk h3{margin:10px 0 4px;font-size:14px;font-weight:700}
+.risk p{font-size:11.5px;color:var(--ink-dim);line-height:1.55}
+.risk__meter{height:6px;border-radius:6px;background:rgba(0,0,0,.05);margin-top:12px;overflow:hidden}
+.risk__meter i{display:block;height:100%;border-radius:6px;transition:width .8s ease}
+.risk--High .risk__meter i{background:repeating-linear-gradient(135deg,var(--coral),var(--coral) 3px,rgba(220,38,38,.6) 3px,rgba(220,38,38,.6) 6px)}
+.risk--Moderate .risk__meter i{background:var(--silt-c)} .risk--Low .risk__meter i{background:var(--paddy)}
+
+/* ===================== MODEL GRID ===================== */
+.modelgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:16px 18px}
+.modelgrid div span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;display:block;margin-bottom:6px}
+.modelgrid div b{font-family:"JetBrains Mono";font-size:17px;font-weight:700}
+
+/* ===================== REPORTS ===================== */
+.replist{display:flex;flex-direction:column}
+.rep{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);transition:background .15s}
+.rep:last-child{border-bottom:0}
+.rep:hover{background:rgba(2,132,199,.02)}
+.rep__ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--water-bg);color:var(--water);flex:0 0 auto}
+.rep__ic svg{width:18px;height:18px}
+.rep__main{flex:1;min-width:0}
+.rep__main h3{font-size:13.5px;font-weight:600}
+.rep__main p{margin:2px 0 0;font-size:11px;color:var(--ink-dim)}
+.rep__id{font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink-faint)}
+.rep__dl{font-size:11.5px;font-weight:600;color:var(--water);cursor:pointer;border:1px solid rgba(2,132,199,.2);padding:6px 13px;border-radius:var(--r-xs);transition:.15s;background:transparent}
+.rep__dl:hover{background:var(--water-bg);border-color:rgba(2,132,199,.3)}
+
+.section-intro{font-size:12.5px;color:var(--ink-dim);max-width:760px;line-height:1.65}
+
+/* ===================== TOAST ===================== */
+.toast-wrap{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:10px;z-index:3000}
+.toast{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.88);backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-left:3px solid var(--paddy);
+  border-radius:var(--r-sm);padding:12px 16px 16px;
+  font-size:12.5px;font-weight:500;min-width:280px;
+  box-shadow:var(--shadow-lg);animation:slideToast .35s cubic-bezier(.22,1,.36,1);
+  position:relative;overflow:hidden;
+}
+.toast svg{width:16px;height:16px;color:var(--paddy);flex:0 0 auto}
+.toast__bar{position:absolute;bottom:0;left:0;height:2.5px;background:linear-gradient(90deg,var(--paddy),var(--water-light));border-radius:0 2px 0 0;animation:toastBar 2.6s linear forwards}
+@keyframes toastBar{from{width:100%}to{width:0}}
+@keyframes slideToast{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ===================== FOOTER ===================== */
+.footnote{font-size:11px;color:var(--ink-faint);text-align:center;padding:10px 0 0;line-height:1.7;position:relative}
+.footnote::before{content:"";display:block;width:80px;height:2px;background:linear-gradient(90deg,transparent,var(--water-light),transparent);margin:0 auto 10px;border-radius:2px}
+.footnote b{color:var(--ink-dim)}
+
+/* ===================== RESPONSIVE ===================== */
+@media(max-width:1180px){.kpis{grid-template-columns:repeat(3,1fr)}.grid-2{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,1fr)}.modelgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.navgroup{display:flex;flex-wrap:wrap;gap:6px}.nav{flex-direction:row;flex-wrap:wrap}.navgroup__label{width:100%}.side__foot{display:none}.kpis{grid-template-columns:repeat(2,1fr)}.top{padding:12px 16px;flex-wrap:wrap}.canvas{padding:16px}}
+@media(prefers-reduced-motion:reduce){.leaflet-overlay-pane path.reach-flow,.mapdot::after,.mapdot--crit::before,.dot::before,.dot::after{animation:none}.btn--apply::after{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ======================== SIDEBAR ======================== -->
+  <aside class="side">
+    <div class="brand">
+      <div class="brand__mark">
+        <img src="https://arcgx.in/images/ArcGX.png" alt="ArcGX TechLabs">
+      </div>
+      <div>
+        <div class="brand__name">ArcGX <span>TechLabs</span></div>
+        <div class="brand__sub">Delta Ops Console</div>
+      </div>
+    </div>
+
+    <div class="navgroup">
+      <div class="navgroup__label">Monitoring</div>
+      <nav class="nav">
+        <div class="nav__item is-active" data-target="overview" data-view="Network Overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Network Overview
+        </div>
+        <div class="nav__item" data-target="canal" data-view="Canal Network">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7c4 0 4 5 9 5s5-5 9-5"/><path d="M3 14c4 0 4 5 9 5s5-5 9-5"/></svg>
+          Canal Network
+        </div>
+        <div class="nav__item" data-target="allocation" data-view="Water Allocation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg>
+          Water Allocation
+        </div>
+        <div class="nav__item" data-target="drainage" data-view="Drainage &amp; Flood">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 3 19h18L12 2Z"/><path d="M12 9v5M12 17h.01"/></svg>
+          Drainage &amp; Flood<span class="nav__badge">3</span>
+        </div>
+      </nav>
+      <div class="navgroup__label">Intelligence</div>
+      <nav class="nav">
+        <div class="nav__item" data-target="ai" data-view="AI Scheduling">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+          AI Scheduling
+        </div>
+        <div class="nav__item" data-target="sensors" data-view="IoT Sensors">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12a7 7 0 0 1 14 0"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
+          IoT Sensors
+        </div>
+        <div class="nav__item" data-target="reports" data-view="Reports">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+          Reports
+        </div>
+      </nav>
+    </div>
+
+    <div class="side__foot">
+      <b>IGSTC&nbsp;2+2</b> · Indo-German R&amp;D<br>
+      Vennar Basin · Cauvery Delta<br>
+      <span>Prototype v0.9 · mock telemetry</span>
+    </div>
+  </aside>
+
+  <!-- ======================== MAIN ======================== -->
+  <div class="main">
+    <header class="top">
+      <div class="top__title">
+        <h1 id="viewTitle">Network Overview</h1>
+        <p><b>Vennar Basin</b> · Cauvery Delta · Tamil Nadu — Cyber-Physical Irrigation Decision Support</p>
+      </div>
+      <span class="pill pill--proto">Prototype</span>
+      <div class="spacer"></div>
+      <span class="live"><span class="dot"></span>Live telemetry · <span id="sync">synced 2s ago</span></span>
+      <div class="clock-pill"><span id="clock" class="mono clock">--:--:--</span><small>IST</small></div>
+      <button class="top__btn" id="refreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg>Refresh</button>
+    </header>
+
+    <div class="canvas">
+
+      <!-- ===================== VIEW: OVERVIEW ===================== -->
+      <section class="view is-active" id="view-overview">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel__head">
+              <span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7c4 0 4 5 9 5s5-5 9-5"/><path d="M3 14c4 0 4 5 9 5s5-5 9-5"/></svg></span>
+              <h2>Vennar Canal Network — Live Map</h2>
+              <span class="hint">OpenStreetMap · click a station</span>
+            </div>
+            <div class="map__legend">
+              <span class="lg"><i style="background:var(--water)"></i>Optimal flow</span>
+              <span class="lg"><i style="background:var(--silt-c)"></i>Sedimented / reduced</span>
+              <span class="lg"><i style="background:var(--coral)"></i>Congested / at risk</span>
+              <span class="lg"><span class="nd" style="background:var(--paddy)"></span>Sensor online</span>
+              <span class="lg"><span class="nd" style="background:var(--silt-c)"></span>Lagging</span>
+            </div>
+            <div id="overviewMap" class="basinmap"></div>
+            <div class="readout" id="readout">
+              <span class="readout__dot" id="ro-dot" style="background:var(--paddy)"></span>
+              <div>
+                <div class="readout__id" id="ro-id">VET-WL-04</div>
+                <div class="readout__meta" id="ro-meta">Vettar head regulator</div>
+              </div>
+              <div class="readout__stats">
+                <div><span>Level</span><b class="mono" id="ro-lvl">2.91 m</b></div>
+                <div><span>Discharge</span><b class="mono" id="ro-q">24.6 m³/s</b></div>
+                <div><span>Battery</span><b class="mono" id="ro-bat">94%</b></div>
+                <div><span>Status</span><b class="mono" id="ro-st" style="color:var(--paddy)">Online</b></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+            <div class="panel">
+              <div class="panel__head">
+                <span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>
+                <h2>AI Operating Recommendations</h2><span class="hint">RL + physics-informed</span>
+              </div>
+              <div class="recos" id="recos-overview"></div>
+            </div>
+            <div class="panel">
+              <div class="panel__head">
+                <span class="ic-wrap red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 3 19h18L12 2ZM12 9v5M12 17h.01"/></svg></span>
+                <h2>Drainage &amp; Flood Alerts</h2><span class="hint">live feed</span>
+              </div>
+              <div class="alerts" id="alerts-overview"></div>
+            </div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="panel">
+            <div class="panel__head"><h2>Stage — Vennar Main (24 h)</h2><span class="hint mono" id="lvl-now">2.74 m</span></div>
+            <div class="panel__body chart"><svg id="levelChart" viewBox="0 0 360 170"></svg></div>
+          </div>
+          <div class="panel">
+            <div class="panel__head"><h2>Discharge — Inflow vs Delivered</h2></div>
+            <div class="panel__body chart">
+              <svg id="dischargeChart" viewBox="0 0 360 170"></svg>
+              <div class="chart__legend"><span><i style="background:var(--water)"></i>Head inflow</span><span><i style="background:var(--paddy)"></i>Delivered to ayacut</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel__head"><h2>Rainfall — Last 7 days</h2><span class="hint mono">basin avg · mm</span></div>
+            <div class="panel__body"><div class="rain" id="rain"></div></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel__head">
+              <span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg></span>
+              <h2>Water Allocation by Block</h2><span class="hint">dashed = full demand</span>
+            </div>
+            <div class="panel__body"><div class="alloc" id="alloc-overview"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel__head">
+              <span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12a7 7 0 0 1 14 0"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg></span>
+              <h2>IoT Sensor Network</h2><span class="hint">solar · LoRa / GSM</span>
+            </div>
+            <div style="overflow:auto"><table class="tbl"><thead><tr><th>Station</th><th>Location</th><th>Reading</th><th>Battery</th><th>Status</th></tr></thead><tbody id="sensors-overview"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: CANAL NETWORK ===================== -->
+      <section class="view" id="view-canal">
+        <p class="section-intro">Geospatial view of the Vennar distributary system on OpenStreetMap. Adjust a reach's <b>head-gate setting</b> below — the console recomputes tail discharge, conveyance efficiency and the basin Equity Index live.</p>
+        <div class="panel">
+          <div class="panel__head">
+            <span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7c4 0 4 5 9 5s5-5 9-5"/><path d="M3 14c4 0 4 5 9 5s5-5 9-5"/></svg></span>
+            <h2>Vennar Distributary Network</h2><span class="hint">© OpenStreetMap / CARTO · indicative alignments</span>
+          </div>
+          <div class="map__legend"><span class="lg"><i style="background:var(--water)"></i>Optimal</span><span class="lg"><i style="background:var(--silt-c)"></i>Sedimented</span><span class="lg"><i style="background:var(--coral)"></i>Drainage / congested</span><span class="lg" style="margin-left:auto;color:var(--ink-faint)">scroll to zoom (click map first)</span></div>
+          <div id="canalMap" class="basinmap tall"></div>
+        </div>
+        <div class="panel">
+          <div class="panel__head"><h2>Reach Control &amp; Conveyance</h2><span class="hint">live gate operation</span></div>
+          <div style="overflow:auto"><table class="tbl"><thead><tr><th>Reach</th><th>Length</th><th>Head Q</th><th>Tail Q</th><th>Efficiency</th><th>Status</th><th>Head gate</th></tr></thead><tbody id="reachRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: WATER ALLOCATION ===================== -->
+      <section class="view" id="view-allocation">
+        <div class="toolrow">
+          <p class="section-intro" style="flex:1">Water delivered to each delta block versus seasonal demand. Blocks below 80% are tail-end deficits. Run the optimiser to redistribute available flow.</p>
+          <button class="btn-lg primary" id="rebalanceBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3"/></svg>Run allocation optimiser</button>
+        </div>
+        <div class="tiles" id="allocTiles"></div>
+        <div class="grid-2">
+          <div class="panel"><div class="panel__head"><h2>Demand met by block</h2><span class="hint">dashed = full demand</span></div><div class="panel__body"><div class="alloc" id="alloc-full"></div></div></div>
+          <div class="panel"><div class="panel__head"><h2>Block detail</h2><span class="hint mono">Mm³ / week</span></div><div style="overflow:auto"><table class="tbl"><thead><tr><th>Block</th><th>Demand</th><th>Delivered</th><th>Deficit</th><th>Ayacut (ha)</th><th>Met</th></tr></thead><tbody id="blockRows"></tbody></table></div></div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: DRAINAGE & FLOOD ===================== -->
+      <section class="view" id="view-drainage">
+        <p class="section-intro">Drainage congestion and waterlogging risk across the lower delta, combining real-time stage, soil-moisture saturation and the 36-hour rainfall forecast.</p>
+        <div class="panel"><div class="panel__head"><h2>Waterlogging risk by block</h2><span class="hint">stage + soil moisture + forecast</span></div><div class="panel__body"><div class="risks" id="riskCards"></div></div></div>
+        <div class="panel">
+          <div class="panel__head"><span class="ic-wrap red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 3 19h18L12 2ZM12 9v5M12 17h.01"/></svg></span><h2>Active Alerts</h2><span class="hint">drainage &amp; flood feed</span></div>
+          <div class="alerts" id="alerts-drainage"></div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: AI SCHEDULING ===================== -->
+      <section class="view" id="view-ai">
+        <div class="panel"><div class="panel__head"><h2>Optimisation Model</h2><span class="hint">cyber-physical scheduler</span></div><div class="modelgrid" id="modelGrid"></div></div>
+        <div class="grid-2">
+          <div class="panel"><div class="panel__head"><span class="ic-wrap blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span><h2>Recommendations</h2><span class="hint">apply to operations</span></div><div class="recos" id="recos-ai"></div></div>
+          <div class="panel"><div class="panel__head"><h2>Forecast vs Actual — Tail Discharge</h2><span class="hint mono">m³/s · 24 h</span></div><div class="panel__body chart"><svg id="aiChart" viewBox="0 0 360 170"></svg><div class="chart__legend"><span><i style="background:var(--paddy)"></i>Observed</span><span><i style="background:var(--water)"></i>Model forecast</span></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel__head"><h2>Irrigation Schedule — next 24 h</h2><button class="btn-lg primary" id="autoSchedBtn" style="margin-left:auto;padding:8px 14px;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2M12 3a9 9 0 1 0 9 9"/></svg>Auto-schedule queue</button></div>
+          <div style="overflow:auto"><table class="tbl"><thead><tr><th>Block</th><th>Canal</th><th>Start</th><th>Duration</th><th>Volume</th><th>Status</th></tr></thead><tbody id="schedRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: IOT SENSORS ===================== -->
+      <section class="view" id="view-sensors">
+        <div class="tiles" id="sensorTiles"></div>
+        <div class="panel">
+          <div class="panel__head"><h2>Sensor Network</h2><div class="filters" id="sensorFilters" style="margin-left:auto"><button class="is-on" data-f="all">All</button><button data-f="on">Online</button><button data-f="lag">Lagging</button><button data-f="off">Offline</button></div></div>
+          <div style="overflow:auto"><table class="tbl"><thead><tr><th>Station</th><th>Location</th><th>Type</th><th>Reading</th><th>Battery</th><th>Link</th><th>Status</th></tr></thead><tbody id="sensors-full"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: REPORTS ===================== -->
+      <section class="view" id="view-reports">
+        <div class="toolrow">
+          <p class="section-intro" style="flex:1">Generated assessments and exports from the platform. Create an on-demand snapshot of current network status.</p>
+          <button class="btn-lg primary" id="genReportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Generate status report</button>
+        </div>
+        <div class="panel"><div class="panel__head"><h2>Reports &amp; Exports</h2><span class="hint" id="repCount">4 reports</span></div><div class="replist" id="repList"></div></div>
+      </section>
+
+      <div class="footnote">
+        <b>Cyber-Physical Decision-Support Platform</b> — prototype interface for the IGSTC 2+2 proposal · Vennar Basin, Cauvery Delta.<br>
+        Map © OpenStreetMap contributors, tiles © CARTO. All readings are simulated mock telemetry. Prototype designed &amp; built by <b>ArcGX TechLabs</b>.
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+(function(){
+  "use strict";
+  const $=(s,r=document)=>r.querySelector(s);
+  const NS="http://www.w3.org/2000/svg";
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const round=(v,d=1)=>{const p=Math.pow(10,d);return Math.round(v*p)/p;};
+
+  /* ===================== DATA ===================== */
+  const DB={
+    canals:[
+      {id:'vennar',name:'Vennar Main',status:'ok',headQ:96.4,eff:0.82,gate:78,len:42,blocks:['Thanjavur','Thiruvarur'],coords:[[10.80,79.10],[10.79,79.28],[10.785,79.42],[10.77,79.55]]},
+      {id:'vettar',name:'Vettar',status:'ok',headQ:24.6,eff:0.85,gate:72,len:31,blocks:['Mannargudi','Nannilam'],coords:[[10.77,79.55],[10.81,79.66],[10.84,79.77],[10.86,79.85]]},
+      {id:'pamani',name:'Pamaniyar',status:'silt',headQ:17.1,eff:0.69,gate:64,len:28,blocks:['Thiruvarur'],coords:[[10.77,79.55],[10.76,79.66],[10.75,79.77],[10.74,79.86]]},
+      {id:'korai',name:'Koraiyar',status:'silt',headQ:14.2,eff:0.71,gate:60,len:34,blocks:['Kudavasal','Needamangalam'],coords:[[10.77,79.55],[10.71,79.65],[10.66,79.76],[10.63,79.85]]},
+      {id:'hari',name:'Harichandranadhi',status:'ok',headQ:12.6,eff:0.83,gate:70,len:26,blocks:[],coords:[[10.77,79.55],[10.68,79.62],[10.60,79.73],[10.55,79.84]]},
+      {id:'adappar',name:'Adappar (drainage)',status:'crit',headQ:9.0,eff:0.60,gate:55,len:30,blocks:[],coords:[[10.77,79.55],[10.69,79.60],[10.60,79.66],[10.52,79.78],[10.49,79.86]]}
+    ],
+    stations:[
+      {id:'VNR-WL-01',name:'Grand Anicut head',type:'Ultrasonic level',lat:10.80,lng:79.12,status:'ok',lvl:'3.18 m',q:'96.4 m³/s',bat:97,link:'GSM',meta:'master stage gauge'},
+      {id:'VNR-Q-09',name:'Vennar trunk',type:'Doppler flow',lat:10.785,lng:79.40,status:'ok',lvl:'2.80 m',q:'61.2 m³/s',bat:92,link:'LoRa',meta:'trunk flow gauge'},
+      {id:'VET-WL-04',name:'Vettar regulator',type:'Level + flow',lat:10.835,lng:79.71,status:'ok',lvl:'2.91 m',q:'24.6 m³/s',bat:94,link:'LoRa',meta:'head regulator'},
+      {id:'PAM-Q-02',name:'Pamaniyar km4',type:'Acoustic Q',lat:10.752,lng:79.70,status:'ok',lvl:'2.05 m',q:'17.1 m³/s',bat:88,link:'LoRa',meta:'discharge station'},
+      {id:'KOR-WL-07',name:'Koraiyar tail',type:'Ultrasonic level',lat:10.655,lng:79.78,status:'lag',lvl:'1.42 m',q:'6.8 m³/s',bat:71,link:'LoRa',meta:'tail-end gauge'},
+      {id:'HAR-RG-03',name:'Harichandranadhi',type:'Rain gauge',lat:10.585,lng:79.74,status:'ok',lvl:'—',q:'12.4 mm/d',bat:90,link:'GSM',meta:'tipping-bucket'},
+      {id:'ADP-SM-05',name:'Adappar outfall',type:'Soil moisture',lat:10.55,lng:79.74,status:'crit',lvl:'sat 0.41',q:'drain ▲',bat:63,link:'LoRa',meta:'drainage monitor'}
+    ],
+    blocks:[
+      {name:'Thanjavur',demand:52,delivered:48.9,area:18400},{name:'Thiruvarur',demand:61,delivered:53.7,area:21200},
+      {name:'Nannilam',demand:38,delivered:34.2,area:12600},{name:'Needamangalam',demand:44,delivered:34.8,area:15100},
+      {name:'Mannargudi',demand:49,delivered:47.0,area:16800},{name:'Kudavasal',demand:35,delivered:24.9,area:11900}
+    ],
+    schedule:[
+      {block:'Mannargudi',canal:'Vettar',start:'06:00',dur:8,vol:0.42,status:'running'},
+      {block:'Thiruvarur',canal:'Vennar Main',start:'07:30',dur:6,vol:0.55,status:'running'},
+      {block:'Nannilam',canal:'Vettar',start:'14:00',dur:5,vol:0.31,status:'queued'},
+      {block:'Needamangalam',canal:'Koraiyar',start:'16:00',dur:7,vol:0.48,status:'queued'},
+      {block:'Kudavasal',canal:'Koraiyar',start:'—',dur:0,vol:0,status:'hold'},
+      {block:'Thanjavur',canal:'Vennar Main',start:'20:00',dur:6,vol:0.40,status:'queued'}
+    ],
+    risks:[
+      {zone:'Needamangalam',risk:'High',pct:82,note:'Adappar outfall congestion; water table rising in low fields.'},
+      {zone:'Kudavasal',risk:'Moderate',pct:48,note:'Tail-end ponding after rainfall; drains slow.'},
+      {zone:'Thiruvarur',risk:'Moderate',pct:54,note:'Drainage adequate; monitor through forecast window.'},
+      {zone:'Mannargudi',risk:'Low',pct:28,note:'Soil saturated but main drains clear.'},
+      {zone:'Nannilam',risk:'Low',pct:22,note:'No congestion detected.'}
+    ],
+    reports:[
+      {id:'RPT-2026-061',title:'Weekly water balance — Vennar system',type:'Water Balance',period:'16–22 Jun 2026',date:'22 Jun 2026',size:'2.4 MB'},
+      {id:'RPT-2026-058',title:'Drainage congestion assessment — Adappar',type:'Drainage',period:'May 2026',date:'02 Jun 2026',size:'5.1 MB'},
+      {id:'RPT-2026-054',title:'Sensor network health & uptime',type:'IoT Telemetry',period:'Q2 2026',date:'28 May 2026',size:'1.2 MB'},
+      {id:'RPT-2026-049',title:'AI scheduling performance review',type:'AI Model',period:'Apr–May 2026',date:'19 May 2026',size:'3.0 MB'}
+    ],
+    model:{name:'Vennar-RL v3',accuracy:86,lastTrained:'18 Jun 2026',horizon:'72 h',method:'Physics-informed RL + LSTM'},
+    recos:[
+      {prio:'high',conf:88,title:'Raise Vettar head regulator +12%',canal:'vettar',body:'Koraiyar tail-end is delivering <b>71% of demand</b>. Rebalancing lifts tail supply — Equity Index → <b>0.91</b>.',act:'tail'},
+      {prio:'med',conf:81,title:'Pre-release ahead of forecast rain',canal:null,body:'<b>28 mm</b> expected over the upper basin in 36 h. Lower Adappar drainage pool by <b>0.3 m</b> now.',act:null},
+      {prio:'med',conf:76,title:'Schedule desilting — Pamaniyar km6–9',canal:null,body:'Conveyance is <b>18% below design</b> from sedimentation. Week-3 window restores ~<b>4.2 cumecs</b>.',act:null},
+      {prio:'low',conf:84,title:'Hold Mannargudi distributary 2 days',canal:null,body:'Soil moisture saturated post-rain. Deferring saves an estimated <b>0.4 Mm³</b> with no yield impact.',act:null}
+    ]
+  };
+  const statusMeta={ok:{color:'#0284c7',light:'#38bdf8',label:'Optimal',spill:'spill--ok'},silt:{color:'#d97706',light:'#fbbf24',label:'Sedimented',spill:'spill--silt'},crit:{color:'#dc2626',light:'#f87171',label:'Congested',spill:'spill--crit'}};
+  const tailQ=c=>round(c.headQ*c.eff*(c.gate/72),1);
+  const pct=b=>b.delivered/b.demand*100;
+  const equity=()=>DB.blocks.reduce((s,b)=>s+Math.min(1,b.delivered/b.demand),0)/DB.blocks.length;
+  const onlineCount=()=>DB.stations.filter(s=>s.status==='ok').length;
+  function el(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+
+  /* ===================== CLOCK ===================== */
+  function tick(){const d=new Date(),f=n=>String(n).padStart(2,'0');$('#clock').textContent=`${f(d.getHours())}:${f(d.getMinutes())}:${f(d.getSeconds())}`;}
+  tick();setInterval(tick,1000);
+  let syncT=2;setInterval(()=>{syncT++;if(Math.random()<0.5)syncT=2;$('#sync').textContent=`synced ${syncT}s ago`;},1000);
+
+  /* ===================== SPARKLINE HELPER ===================== */
+  function miniSpark(color,n){
+    const pts=[];for(let i=0;i<n;i++)pts.push(rnd(4,20));
+    const w=80,h=24,step=w/(n-1);
+    const line=pts.map((v,i)=>`${i*step},${h-v}`).join(' ');
+    const fill=`${0},${h} ${line} ${(n-1)*step},${h}`;
+    return `<svg class="kpi__spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <polygon class="spark-fill" points="${fill}" fill="${color}"/>
+      <polyline points="${line}" stroke="${color}"/></svg>`;
+  }
+
+  /* ===================== KPIs ===================== */
+  const sparkColors={default:'#0284c7',good:'#16a34a',warn:'#d97706',crit:'#dc2626'};
+  function kpiCards(){
+    const eq=equity(),on=onlineCount();
+    return [
+      {label:'Head Inflow',cls:'kpi--default',val:96.4,dec:1,unit:'cumecs',sub:'Grand Anicut · <span class="trend trend--up">▲ 4.1%</span>',ic:'<path d="M4 14c4 0 4 4 8 4s4-4 8-4"/><path d="M4 9c4 0 4 4 8 4s4-4 8-4"/>',spark:'default'},
+      {label:'Network Level',cls:'kpi--default',val:2.74,dec:2,unit:'m',sub:'Basin mean stage · <span class="trend trend--flat">▬ stable</span>',ic:'<path d="M3 12h18M6 8l-2 4 2 4M18 8l2 4-2 4"/>',spark:'default'},
+      {label:'Flow Velocity',cls:'kpi--default',val:0.82,dec:2,unit:'m/s',sub:'Mean conveyance · <span class="trend trend--up">▲ 0.05</span>',ic:'<path d="M5 12h10M13 8l4 4-4 4"/>',spark:'default'},
+      {label:'Equity Index',cls:'kpi--good',val:eq,dec:2,unit:'',sub:'Tail-end fairness · <span class="trend trend--up">▲ 0.03</span>',ic:'<path d="M12 3v18M6 7 3 14h6L6 7ZM18 7l-3 7h6l-3-7Z"/>',id:'kpi-eq',spark:'good'},
+      {label:'Rainfall 24h',cls:'kpi--warn',val:12.4,dec:1,unit:'mm',sub:'forecast <span class="trend trend--dn">▲ 28mm/36h</span>',ic:'<path d="M7 16a4 4 0 0 1-1-7.9A5 5 0 0 1 16 7a4 4 0 0 1 1 9M8 20v1M12 19v2M16 20v1"/>',spark:'warn'},
+      {label:'Active Alerts',cls:'kpi--crit',val:3,dec:0,unit:'/ 1 critical',sub:`Sensors <b>${on}</b>/${DB.stations.length} online`,ic:'<path d="M12 2 3 19h18L12 2ZM12 9v5M12 17h.01"/>',spark:'crit'}
+    ];
+  }
+  function renderKPIs(){
+    const wrap=$('#kpis');wrap.innerHTML='';
+    kpiCards().forEach(k=>{
+      const d=document.createElement('div');d.className='kpi '+k.cls;
+      d.innerHTML=`<div class="kpi__top"><span class="kpi__label">${k.label}</span>
+        <svg class="kpi__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${k.ic}</svg></div>
+        <div class="kpi__val mono"${k.id?` id="${k.id}"`:''}><span data-count="${k.val}" data-dec="${k.dec}">0</span>${k.unit?`<u>${k.unit}</u>`:''}</div>
+        ${miniSpark(sparkColors[k.spark]||'#0284c7',8)}
+        <div class="kpi__sub">${k.sub}</div>`;
+      wrap.appendChild(d);
+    });
+    countUp();
+  }
+  function countUp(){
+    document.querySelectorAll('[data-count]').forEach(elm=>{
+      if(elm.dataset.done)return;elm.dataset.done='1';
+      const target=parseFloat(elm.dataset.count),dec=parseInt(elm.dataset.dec||'0'),t0=performance.now(),dur=1000;
+      (function step(now){const p=clamp((now-t0)/dur,0,1),e=1-Math.pow(1-p,3);elm.textContent=(target*e).toFixed(dec);if(p<1)requestAnimationFrame(step);})(t0);
+    });
+  }
+  function updateEquityKPI(){const e=$('#kpi-eq span');if(e){e.dataset.done='';e.dataset.count=equity().toFixed(2);countUp();}}
+
+  /* ===================== LEAFLET MAP ===================== */
+  const maps={};
+  function buildBasinMap(elId){
+    if(typeof L==='undefined'){const n=document.getElementById(elId);if(n)n.innerHTML='<div style="padding:30px;color:var(--ink-dim)">Map library offline — connect to the internet.</div>';return null;}
+    const map=L.map(elId,{zoomControl:true,attributionControl:true,scrollWheelZoom:false}).setView([10.73,79.55],10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>',subdomains:'abcd',maxZoom:19}).addTo(map);
+    DB.canals.forEach(c=>{const m=statusMeta[c.status];
+      L.polyline(c.coords,{color:m.color,weight:clamp(c.headQ/11+3,3,10),opacity:.2}).addTo(map);
+      L.polyline(c.coords,{color:m.color,weight:clamp(c.headQ/15+1.5,2,5),opacity:.85,className:'reach-flow'}).addTo(map).bindTooltip(c.name,{sticky:true});
+    });
+    DB.stations.forEach(s=>{
+      const icon=L.divIcon({className:'mapdot-wrap',html:`<span class="mapdot mapdot--${s.status}"></span>`,iconSize:[14,14],iconAnchor:[7,7]});
+      const mk=L.marker([s.lat,s.lng],{icon}).addTo(map);
+      mk.bindPopup(`<b>${s.id}</b><br>${s.name} · ${s.type}<br>Reading: ${s.q}<br>Battery ${s.bat}% · ${s.link}`);
+      mk.on('click',()=>selectStation(s.id));
+    });
+    map.on('focus',()=>map.scrollWheelZoom.enable());
+    map.on('blur',()=>map.scrollWheelZoom.disable());
+    map.getContainer().addEventListener('mouseleave',()=>map.scrollWheelZoom.disable());
+    setTimeout(()=>map.invalidateSize(),250);
+    return map;
+  }
+  function selectStation(id){
+    const s=DB.stations.find(x=>x.id===id);if(!s||!$('#ro-id'))return;
+    $('#ro-id').textContent=s.id;$('#ro-meta').textContent=s.name+' · '+s.meta;
+    $('#ro-lvl').textContent=s.lvl;$('#ro-q').textContent=s.q;$('#ro-bat').textContent=s.bat+'%';
+    const st=$('#ro-st'),m={ok:['Online','var(--paddy)'],lag:['Lagging','var(--silt-c)'],crit:['Congested','var(--coral)']}[s.status];
+    st.textContent=m[0];st.style.color=m[1];
+    const dot=$('#ro-dot');if(dot)dot.style.background=m[1];
+  }
+
+  /* ===================== RECOMMENDATIONS ===================== */
+  function confRing(pct,color){
+    const circ=2*Math.PI*9,dash=circ*pct/100;
+    return `<svg class="conf-ring" viewBox="0 0 22 22"><circle class="bg"/><circle class="fg" stroke="${color}" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="0"/></svg>`;
+  }
+  function renderRecos(targetId){
+    const box=$('#'+targetId);if(!box)return;box.innerHTML='';
+    const prioColor={high:'var(--coral)',med:'var(--silt-c)',low:'var(--paddy)'};
+    DB.recos.forEach((r,i)=>{
+      const d=document.createElement('div');d.className='reco prio-'+r.prio+(r.applied?' is-applied':'');
+      d.innerHTML=`<div class="reco__top"><span class="prio prio--${r.prio}">${r.prio==='high'?'High':r.prio==='med'?'Medium':'Low'} priority</span>
+        <span class="reco__conf">${confRing(r.conf,prioColor[r.prio])}${r.conf}%</span></div>
+        <p class="reco__title">${r.title}</p><div class="reco__body">${r.body}</div>
+        <div class="reco__acts"><button class="btn btn--apply">Apply</button><button class="btn">Dismiss</button></div>
+        <div class="reco__flag">✓ Applied to canal operations</div>`;
+      d.querySelector('.btn--apply').addEventListener('click',()=>applyReco(i));
+      d.querySelector('.reco__acts .btn:not(.btn--apply)').addEventListener('click',()=>{d.style.display='none';toast('Recommendation dismissed');});
+      box.appendChild(d);
+    });
+  }
+  function applyReco(i){
+    const r=DB.recos[i];if(r.applied)return;r.applied=true;
+    if(r.act==='tail'){['Kudavasal','Needamangalam'].forEach(n=>{const b=DB.blocks.find(x=>x.name===n);if(b)b.delivered=Math.min(b.demand,b.delivered+rnd(4,6));});
+      const v=DB.canals.find(c=>c.id==='vettar');if(v)v.gate=clamp(v.gate+12,0,100);refreshAllocation();updateEquityKPI();}
+    renderRecos('recos-overview');renderRecos('recos-ai');toast('Applied: '+r.title);
+  }
+
+  /* ===================== ALERTS ===================== */
+  const sevIcon={crit:'<path d="M12 2 3 19h18L12 2ZM12 9v5M12 17h.01"/>',warn:'<path d="M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>'};
+  const clockIc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const ALERTS=[
+    {sev:'crit',h:'Waterlogging risk — drainage congestion',p:'Adappar outfall backflow detected; water table rising in low-lying paddy.',loc:'Needamangalam block · ADP-SM-05',t:'14 min ago'},
+    {sev:'warn',h:'Sedimentation — capacity loss',p:'Pamaniyar reach running 18% under design conveyance. Desilting advised.',loc:'Pamaniyar km6–9',t:'1 h ago'},
+    {sev:'warn',h:'Telemetry lag',p:'KOR-WL-07 reporting interval exceeded 20 min — check LoRa link / battery.',loc:'Koraiyar tail · KOR-WL-07',t:'22 min ago'},
+    {sev:'info',h:'Rainfall forecast',p:'28 mm predicted across the upper basin within the next 36 h.',loc:'Upper Vennar · IMD feed',t:'2 h ago'}
+  ];
+  function renderAlerts(targetId){
+    const box=$('#'+targetId);if(!box)return;box.innerHTML='';
+    ALERTS.forEach(a=>{const d=document.createElement('div');d.className='alert alert--'+a.sev;
+      d.innerHTML=`<span class="alert__bar"></span><span class="alert__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${sevIcon[a.sev]}</svg></span>
+        <div class="alert__txt"><h3>${a.h}</h3><p>${a.p}</p><span class="alert__loc">${a.loc}</span></div><span class="alert__time">${clockIc}${a.t}</span>`;
+      box.appendChild(d);});
+  }
+
+  /* ===================== CHARTS ===================== */
+  function smooth(pts){if(pts.length<2)return'';let d=`M ${pts[0][0]} ${pts[0][1]}`;
+    for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2,t=0.16;
+      const c1x=p1[0]+(p2[0]-p0[0])*t,c1y=p1[1]+(p2[1]-p0[1])*t,c2x=p2[0]-(p3[0]-p1[0])*t,c2y=p2[1]-(p3[1]-p1[1])*t;
+      d+=` C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0]} ${p2[1]}`;}return d;}
+  function lineChart(svg,series,opts){
+    if(!svg)return;const W=360,H=170,padL=30,padR=12,padT=14,padB=22;
+    const all=series.flatMap(s=>s.data);let mn=Math.min(...all),mx=Math.max(...all);const sp=mx-mn||1;mn-=sp*0.18;mx+=sp*0.12;
+    const n=series[0].data.length,X=i=>padL+(W-padL-padR)*(i/(n-1)),Y=v=>padT+(H-padT-padB)*(1-(v-mn)/(mx-mn));
+    svg.innerHTML='';
+    for(let k=0;k<=3;k++){const v=mn+(mx-mn)*k/3,y=Y(v);svg.appendChild(el('line',{class:'grid-line',x1:padL,y1:y,x2:W-padR,y2:y}));
+      const tx=el('text',{class:'chart__axis',x:padL-6,y:y+3,'text-anchor':'end'});tx.textContent=v.toFixed(opts.dec);svg.appendChild(tx);}
+    (opts.xlabels||[]).forEach((lab,i)=>{const idx=Math.round((n-1)*i/(opts.xlabels.length-1));
+      const tx=el('text',{class:'chart__axis',x:X(idx),y:H-6,'text-anchor':'middle'});tx.textContent=lab;svg.appendChild(tx);
+      svg.appendChild(el('line',{class:'grid-line',x1:X(idx),y1:H-padB,x2:X(idx),y2:H-padB+3}));});
+    series.forEach((s,si)=>{const pts=s.data.map((v,i)=>[+X(i).toFixed(1),+Y(v).toFixed(1)]),line=smooth(pts);
+      if(s.area){const gid='g'+svg.id+si,defs=el('defs',{}),lg=el('linearGradient',{id:gid,x1:'0',y1:'0',x2:'0',y2:'1'});
+        lg.appendChild(el('stop',{offset:'0','stop-color':s.color,'stop-opacity':'0.22'}));
+        lg.appendChild(el('stop',{offset:'.6','stop-color':s.color,'stop-opacity':'0.06'}));
+        lg.appendChild(el('stop',{offset:'1','stop-color':s.color,'stop-opacity':'0'}));
+        defs.appendChild(lg);svg.appendChild(defs);
+        svg.appendChild(el('path',{d:line+` L ${pts[pts.length-1][0]} ${H-padB} L ${pts[0][0]} ${H-padB} Z`,fill:`url(#${gid})`}));}
+      const path=el('path',{d:line,fill:'none',stroke:s.color,'stroke-width':s.w||2,'stroke-linecap':'round','stroke-linejoin':'round',...(s.dash?{'stroke-dasharray':'4 4'}:{})});
+      svg.appendChild(path);
+      if(opts.animate&&path.getTotalLength){const len=path.getTotalLength();path.style.strokeDasharray=s.dash?'4 4':len;
+        if(!s.dash){path.style.strokeDashoffset=len;path.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:1000,delay:si*120,easing:'ease-out',fill:'forwards'});}}
+      const lp=pts[pts.length-1];
+      // glow ring + dot
+      svg.appendChild(el('circle',{cx:lp[0],cy:lp[1],r:6,fill:s.color,opacity:'.12'}));
+      svg.appendChild(el('circle',{cx:lp[0],cy:lp[1],r:3,fill:s.color,stroke:'#fff','stroke-width':2}));
+      // end label
+      const lastVal=s.data[s.data.length-1];
+      const lab=el('text',{class:'chart__end-label',x:+lp[0]+6,y:+lp[1]+3});lab.textContent=typeof lastVal==='number'?lastVal.toFixed(opts.dec):'';svg.appendChild(lab);
+    });
+  }
+  function dataSeries(n,base,amp,noise,drift){const out=[];for(let i=0;i<n;i++)out.push(base+Math.sin(i/n*Math.PI*2+0.6)*amp+(drift?drift*i/n:0)+rnd(-noise,noise));return out;}
+  const hours=['00','04','08','12','16','20','now'];
+  let levelData=dataSeries(24,2.7,0.28,0.04,0.06).map(v=>round(v,2));
+  let inflow=dataSeries(24,90,12,2,6).map(v=>Math.round(v));
+  let delivered=inflow.map(v=>Math.round(v*rnd(0.78,0.9)));
+  function renderOverviewCharts(){
+    lineChart($('#levelChart'),[{data:levelData,color:'#0284c7',area:true,w:2.2}],{dec:1,xlabels:hours,animate:true});
+    lineChart($('#dischargeChart'),[{data:inflow,color:'#0284c7',w:2.2},{data:delivered,color:'#16a34a',w:2.2}],{dec:0,xlabels:hours,animate:true});
+  }
+  function renderAiChart(){
+    const obs=dataSeries(24,18,4,0.6,2).map(v=>round(v,1));const fc=obs.map(v=>round(v+rnd(-1.2,1.6),1));
+    lineChart($('#aiChart'),[{data:obs,color:'#16a34a',w:2.2},{data:fc,color:'#0284c7',w:2,dash:true}],{dec:0,xlabels:hours,animate:true});
+  }
+  function renderRain(){
+    const days=[['Thu',2],['Fri',0],['Sat',6],['Sun',18],['Mon',4],['Tue',9],['Wed',12.4]];
+    const rmax=Math.max(...days.map(d=>d[1])),box=$('#rain');if(!box)return;box.innerHTML='';
+    days.forEach((d,i)=>{const col=document.createElement('div');col.className='rain__col';const h=clamp(d[1]/rmax*100,4,100);
+      col.innerHTML=`<div class="mono" style="font-size:10px;color:var(--ink-dim)">${d[1]}</div><div class="rain__bar" style="height:0"></div><div class="rain__d">${d[0]}</div>`;
+      box.appendChild(col);setTimeout(()=>{col.querySelector('.rain__bar').style.height=h+'%';},120+i*70);});
+  }
+
+  /* ===================== ALLOCATION ===================== */
+  function allocRow(b,animate){
+    const p=Math.round(pct(b)),low=p<80;
+    const dotColor=low?'var(--silt-c)':'var(--water)';
+    const row=document.createElement('div');row.className='alloc__row';
+    row.innerHTML=`<div class="alloc__name"><span class="alloc__dot" style="background:${dotColor}"></span>${b.name}</div>
+      <div class="alloc__track"><div class="alloc__demand"></div><div class="alloc__fill ${low?'low':''}" style="width:0"></div></div>
+      <div class="alloc__pct${low?' warn':''}" style="color:${low?'var(--silt-c)':'var(--ink)'}">${p}%</div>`;
+    if(animate)setTimeout(()=>{row.querySelector('.alloc__fill').style.width=Math.min(100,p)+'%';},120);
+    else row.querySelector('.alloc__fill').style.width=Math.min(100,p)+'%';
+    return row;
+  }
+  function renderAllocBars(tid,anim){const box=$('#'+tid);if(!box)return;box.innerHTML='';DB.blocks.forEach(b=>box.appendChild(allocRow(b,anim)));}
+  function renderAllocTiles(){
+    const box=$('#allocTiles');if(!box)return;
+    const totD=DB.blocks.reduce((s,b)=>s+b.demand,0),totDel=DB.blocks.reduce((s,b)=>s+b.delivered,0);
+    const deficit=DB.blocks.filter(b=>pct(b)<80).length,area=DB.blocks.reduce((s,b)=>s+b.area,0);
+    box.innerHTML=[['Equity Index',equity().toFixed(2)],['Demand met',Math.round(totDel/totD*100)+'%'],['Deficit blocks',deficit+' / '+DB.blocks.length],['Command area',(area/1000).toFixed(1)+'k ha']].map(t=>`<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join('');
+  }
+  function renderBlockTable(){
+    const tb=$('#blockRows');if(!tb)return;tb.innerHTML='';
+    DB.blocks.forEach(b=>{const p=Math.round(pct(b)),def=round(Math.max(0,b.demand-b.delivered),1),low=p<80;
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${b.name}</td><td class="val">${b.demand}</td><td class="val">${round(b.delivered,1)}</td><td class="val" style="color:${def>0?'var(--silt-c)':'var(--ink-faint)'}">${def}</td><td class="val">${b.area.toLocaleString()}</td><td><span class="spill ${low?'spill--silt':'spill--ok'}">${p}%</span></td>`;
+      tb.appendChild(tr);});
+  }
+  function refreshAllocation(){renderAllocBars('alloc-overview',false);renderAllocBars('alloc-full',false);renderAllocTiles();renderBlockTable();}
+  function rebalanceAllocation(){
+    DB.blocks.forEach(b=>{if(pct(b)<85)b.delivered=Math.min(b.demand,b.delivered+(b.demand-b.delivered)*0.55);});
+    refreshAllocation();updateEquityKPI();toast('Allocation optimised — Equity Index ↑ '+equity().toFixed(2));
+  }
+
+  /* ===================== SENSORS ===================== */
+  const stMap={ok:['stat--on','Online'],lag:['stat--lag','Lagging'],crit:['stat--off','Offline']};
+  function sensorRow(s,full){const batCls=s.bat>=80?'':s.bat>=65?'mid':'low';const[cls,lbl]=stMap[s.status];const tr=document.createElement('tr');
+    tr.innerHTML=full?`<td><span class="sid">${s.id}</span></td><td>${s.name}</td><td style="color:var(--ink-dim)">${s.type}</td><td><span class="val">${s.q}</span></td><td><span class="bat"><span class="bat__track"><span class="bat__fill ${batCls}" style="width:${s.bat}%"></span></span><span class="mono" style="font-size:11px;color:var(--ink-dim)">${s.bat}%</span></span></td><td><span class="chip">${s.link}</span></td><td><span class="stat ${cls}"><i></i>${lbl}</span></td>`
+      :`<td><span class="sid">${s.id}</span></td><td>${s.name}</td><td><span class="val">${s.q}</span></td><td><span class="bat"><span class="bat__track"><span class="bat__fill ${batCls}" style="width:${s.bat}%"></span></span><span class="mono" style="font-size:11px;color:var(--ink-dim)">${s.bat}%</span></span></td><td><span class="stat ${cls}"><i></i>${lbl}</span></td>`;
+    return tr;}
+  function renderSensorsOverview(){const tb=$('#sensors-overview');if(!tb)return;tb.innerHTML='';DB.stations.slice(0,6).forEach(s=>tb.appendChild(sensorRow(s,false)));}
+  let sensorFilter='all';
+  function renderSensorsFull(f){
+    sensorFilter=f||sensorFilter;const tb=$('#sensors-full');if(!tb)return;tb.innerHTML='';
+    const fmap={on:'ok',lag:'lag',off:'crit'};
+    DB.stations.filter(s=>sensorFilter==='all'||s.status===(fmap[sensorFilter]||sensorFilter)).forEach(s=>tb.appendChild(sensorRow(s,true)));
+    const box=$('#sensorTiles');if(box){const on=DB.stations.filter(s=>s.status==='ok').length,lag=DB.stations.filter(s=>s.status==='lag').length,off=DB.stations.filter(s=>s.status==='crit').length;
+      box.innerHTML=[['Total stations',DB.stations.length],['Online',on],['Lagging',lag],['Offline',off]].map(t=>`<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join('');}
+  }
+
+  /* ===================== REACH CONTROL ===================== */
+  function renderReachTable(){const tb=$('#reachRows');if(!tb)return;tb.innerHTML='';
+    DB.canals.forEach(c=>{const m=statusMeta[c.status];const tr=document.createElement('tr');
+      tr.innerHTML=`<td><b style="font-weight:600">${c.name}</b></td><td class="val">${c.len} km</td><td class="val">${c.headQ} m³/s</td><td class="val" data-tail="${c.id}">${tailQ(c)} m³/s</td><td class="val" data-eff="${c.id}">${Math.round(c.eff*(c.gate/72)*100)}%</td><td><span class="spill ${m.spill}">${m.label}</span></td><td><div class="gate-cell"><input type="range" min="0" max="100" value="${c.gate}" data-gate="${c.id}"><span class="gate-val" data-gv="${c.id}">${c.gate}%</span></div></td>`;
+      tb.appendChild(tr);});
+    tb.querySelectorAll('input[data-gate]').forEach(inp=>inp.addEventListener('input',()=>setGate(inp.dataset.gate,+inp.value)));
+  }
+  function setGate(id,val){const c=DB.canals.find(x=>x.id===id);if(!c)return;const delta=val-c.gate;c.gate=val;
+    const tg=$(`[data-tail="${id}"]`);if(tg)tg.textContent=tailQ(c)+' m³/s';
+    const ef=$(`[data-eff="${id}"]`);if(ef)ef.textContent=Math.round(c.eff*(c.gate/72)*100)+'%';
+    const gv=$(`[data-gv="${id}"]`);if(gv)gv.textContent=val+'%';
+    c.blocks.forEach(n=>{const b=DB.blocks.find(x=>x.name===n);if(b)b.delivered=clamp(b.delivered+delta*0.04,0,b.demand);});
+    refreshAllocation();updateEquityKPI();}
+
+  /* ===================== DRAINAGE ===================== */
+  function renderRisks(){const box=$('#riskCards');if(!box)return;box.innerHTML='';
+    DB.risks.forEach(r=>{const d=document.createElement('div');d.className='risk risk--'+r.risk;
+      d.innerHTML=`<span class="risk__lvl">${r.risk} risk</span><h3>${r.zone}</h3><p>${r.note}</p><div class="risk__meter"><i style="width:${r.pct}%"></i></div>`;
+      box.appendChild(d);});}
+
+  /* ===================== AI SCHEDULING ===================== */
+  function renderModel(){const box=$('#modelGrid');if(!box)return;const m=DB.model;
+    box.innerHTML=[['Model',m.name],['Prediction accuracy',m.accuracy+'%'],['Forecast horizon',m.horizon],['Last trained',m.lastTrained]].map(t=>`<div><span>${t[0]}</span><b>${t[1]}</b></div>`).join('')+`<div style="grid-column:1/-1"><span>Method</span><b style="font-size:13px;font-family:'Inter'">${m.method}</b></div>`;}
+  function renderSchedule(){const tb=$('#schedRows');if(!tb)return;tb.innerHTML='';
+    const sp={running:['spill--run','Running'],queued:['spill--queue','Queued'],hold:['spill--hold','On hold'],scheduled:['spill--queue','Scheduled']};
+    DB.schedule.forEach(r=>{const s=sp[r.status]||sp.queued;const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${r.block}</td><td style="color:var(--ink-dim)">${r.canal}</td><td class="val">${r.start}</td><td class="val">${r.dur?r.dur+' h':'—'}</td><td class="val">${r.vol?r.vol+' Mm³':'—'}</td><td><span class="spill ${s[0]}">${s[1]}</span></td>`;
+      tb.appendChild(tr);});}
+  function autoSchedule(){DB.schedule.forEach(r=>{if(r.status==='hold'){r.status='queued';r.start='18:00';r.dur=4;r.vol=0.26;}else if(r.status==='queued')r.status='scheduled';});renderSchedule();toast('Queue auto-scheduled · 6 deliveries planned');}
+
+  /* ===================== REPORTS ===================== */
+  let repSeq=62;
+  function renderReports(){const box=$('#repList');if(!box)return;box.innerHTML='';
+    DB.reports.forEach(r=>{const d=document.createElement('div');d.className='rep';
+      d.innerHTML=`<div class="rep__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l3 3v15H6z"/><path d="M9 13h6M9 17h4"/></svg></div><div class="rep__main"><h3>${r.title}</h3><p><span class="rep__id">${r.id}</span> · ${r.type} · ${r.period} · ${r.size}</p></div><span style="font-size:11px;color:var(--ink-faint);margin-right:8px">${r.date}</span><span class="rep__dl">Download</span>`;
+      d.querySelector('.rep__dl').addEventListener('click',()=>toast('Preparing '+r.id+' for download…'));box.appendChild(d);});
+    const c=$('#repCount');if(c)c.textContent=DB.reports.length+' reports';}
+  function generateReport(){const d=new Date(),mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    DB.reports.unshift({id:'RPT-2026-0'+(repSeq++),title:'On-demand network status — Vennar',type:'Status',period:'live snapshot',date:`${d.getDate()} ${mon} 2026`,size:(rnd(0.8,2.2)).toFixed(1)+' MB'});
+    renderReports();toast('Status report generated');}
+
+  /* ===================== ROUTER ===================== */
+  function showView(id,title){
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('is-active'));
+    const v=document.getElementById('view-'+id);if(v)v.classList.add('is-active');
+    if(title)$('#viewTitle').textContent=title;
+    if(id==='overview'){renderOverviewCharts();if(maps.overview)setTimeout(()=>maps.overview.invalidateSize(),60);}
+    if(id==='canal'){if(!maps.canal)maps.canal=buildBasinMap('canalMap');else setTimeout(()=>maps.canal.invalidateSize(),60);renderReachTable();}
+    if(id==='allocation'){renderAllocBars('alloc-full',true);renderAllocTiles();renderBlockTable();}
+    if(id==='drainage'){renderRisks();renderAlerts('alerts-drainage');}
+    if(id==='ai'){renderModel();renderRecos('recos-ai');renderSchedule();renderAiChart();}
+    if(id==='sensors'){renderSensorsFull(sensorFilter);}
+    if(id==='reports'){renderReports();}
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  $('.side').addEventListener('click',e=>{const item=e.target.closest('.nav__item');if(!item)return;
+    document.querySelectorAll('.nav__item').forEach(n=>n.classList.remove('is-active'));item.classList.add('is-active');
+    showView(item.dataset.target,item.dataset.view);});
+
+  /* ===================== BUTTONS ===================== */
+  $('#rebalanceBtn').addEventListener('click',rebalanceAllocation);
+  $('#autoSchedBtn').addEventListener('click',autoSchedule);
+  $('#genReportBtn').addEventListener('click',generateReport);
+  $('#refreshBtn').addEventListener('click',()=>{toast('Telemetry refreshed');syncT=2;});
+  $('#sensorFilters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    $('#sensorFilters').querySelectorAll('button').forEach(x=>x.classList.remove('is-on'));b.classList.add('is-on');renderSensorsFull(b.dataset.f);});
+
+  /* ===================== LIVE DRIFT ===================== */
+  setInterval(()=>{const lvl=$('#lvl-now');if(lvl)lvl.textContent=round(2.74+rnd(-0.02,0.02),2)+' m';},3200);
+
+  /* ===================== TOAST ===================== */
+  function toast(msg){const wrap=$('#toasts'),t=document.createElement('div');t.className='toast';
+    t.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><span>${msg}</span><span class="toast__bar"></span>`;
+    wrap.appendChild(t);setTimeout(()=>{t.style.transition='opacity .3s,transform .3s';t.style.opacity='0';t.style.transform='translateY(8px)';setTimeout(()=>t.remove(),320);},2600);}
+
+  /* ===================== INIT ===================== */
+  renderKPIs();
+  renderRecos('recos-overview');
+  renderAlerts('alerts-overview');
+  renderOverviewCharts();
+  renderRain();
+  renderAllocBars('alloc-overview',true);
+  renderSensorsOverview();
+  maps.overview=buildBasinMap('overviewMap');
+  selectStation('VET-WL-04');
+})();
+</script>
+</body>
+</html>
